@@ -1,4 +1,4 @@
-[![CI](https://github.com/verisinfra/veris-node-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/verisinfra/veris-node-sdk/actions/workflows/ci.yml)
+[![CI](https://github.com/Veris-Lab/veris-node-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/Veris-Lab/veris-node-sdk/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@verisinfra/node-sdk.svg)](https://www.npmjs.com/package/@verisinfra/node-sdk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
