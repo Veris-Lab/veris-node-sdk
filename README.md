@@ -1,8 +1,12 @@
+[![CI](https://github.com/verisinfra/veris-node-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/verisinfra/veris-node-sdk/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@verisinfra/node-sdk.svg)](https://www.npmjs.com/package/@verisinfra/node-sdk)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 # veris-node-sdk
 
 Node.js SDK for [Veris Compare](https://verisinfra.com) - server-side face similarity API.
 
-Veris Compare takes two images and returns a 0-100 match score. No images are stored - they are deleted immediately after processing.
+Send two images from your backend and get a 0-100 match score. No images are stored - deleted immediately after every request.
 
 Requires a Regular or Pro plan. Get a free sandbox key at https://verisinfra.com.
 
@@ -11,7 +15,7 @@ Requires a Regular or Pro plan. Get a free sandbox key at https://verisinfra.com
 ## Installation
 
 ```bash
-npm install veris-node-sdk
+npm install @verisinfra/node-sdk
 ```
 
 ---
@@ -19,10 +23,10 @@ npm install veris-node-sdk
 ## Quick start
 
 ```javascript
-const { VerisCompare } = require('veris-node-sdk');
+const { VerisCompare } = require('@verisinfra/node-sdk');
 
 const client = new VerisCompare({
-  apiKey: 'veris_live_regular_xxxx',
+  apiKey: process.env.VERIS_API_KEY,
 });
 
 const result = await client.compareFiles({
@@ -38,13 +42,13 @@ console.log(result.confidence);  // 0-100
 
 ## Authentication
 
-Pass your production license key. Sandbox keys work for testing (limited to 10 lifetime Compare calls).
-
 ```javascript
 const client = new VerisCompare({
   apiKey: process.env.VERIS_API_KEY,
 });
 ```
+
+Use your production license key. Sandbox keys work for testing (limited to 10 lifetime Compare calls).
 
 ---
 
@@ -62,24 +66,18 @@ const result = await client.compareFiles({
 ### From base64 strings
 
 ```javascript
-const capturedB64 = fs.readFileSync('./selfie.jpg').toString('base64');
-const referenceB64 = fs.readFileSync('./id_photo.jpg').toString('base64');
-
 const result = await client.compareBase64({
-  capturedB64,
-  referenceB64,
+  capturedB64: fs.readFileSync('./selfie.jpg').toString('base64'),
+  referenceB64: fs.readFileSync('./id.jpg').toString('base64'),
 });
 ```
 
 ### From buffers
 
 ```javascript
-const capturedBuffer = fs.readFileSync('./selfie.jpg');
-const referenceBuffer = fs.readFileSync('./id_photo.jpg');
-
 const result = await client.compareBuffers({
-  captured: capturedBuffer,
-  reference: referenceBuffer,
+  captured: fs.readFileSync('./selfie.jpg'),
+  reference: fs.readFileSync('./id.jpg'),
 });
 ```
 
@@ -99,7 +97,7 @@ const result = await client.compareBuffers({
 }
 ```
 
-`confidence` is calculated as `(1 - distance / threshold) * 100`, clamped to 0-100.
+`confidence = (1 - distance / threshold) * 100`, clamped to 0-100.
 
 ---
 
@@ -107,11 +105,8 @@ const result = await client.compareBuffers({
 
 ```javascript
 const quota = await client.getQuota();
-
-console.log(quota.used);       // calls used this billing cycle
-console.log(quota.limit);      // plan limit (10,000 Regular / 30,000 Pro)
-console.log(quota.remaining);  // calls remaining
-console.log(quota.resetsAt);   // ISO date of next billing cycle
+console.log(quota.remaining);  // calls remaining this cycle
+console.log(quota.resetsAt);   // ISO date of next billing cycle reset
 ```
 
 ---
@@ -119,18 +114,15 @@ console.log(quota.resetsAt);   // ISO date of next billing cycle
 ## Error handling
 
 ```javascript
-const { VerisCompare, VerisError } = require('veris-node-sdk');
+const { VerisCompare, VerisError } = require('@verisinfra/node-sdk');
 
 try {
-  const result = await client.compareFiles({
-    captured: './selfie.jpg',
-    reference: './id_photo.jpg',
-  });
+  const result = await client.compareFiles({ captured, reference });
 } catch (err) {
   if (err instanceof VerisError) {
     switch (err.code) {
       case 'FACE_NOT_DETECTED':
-        // No face found in one or both images
+        // No face in one or both images
         break;
       case 'QUOTA_EXCEEDED':
         // Monthly cap and overage cap both reached
@@ -139,16 +131,14 @@ try {
         // Plan has lapsed
         break;
       case 'COMPARE_NOT_IN_PLAN':
-        // Starter plan cannot use Compare
+        // Starter plan does not include Compare
         break;
       case 'RATE_LIMITED':
-        // Too many requests per minute - back off and retry
+        // Too many requests per minute
         break;
       case 'SANDBOX_COMPARE_LIMIT_REACHED':
-        // 10 sandbox calls exhausted - upgrade at verisinfra.com
+        // 10 sandbox calls used - upgrade at verisinfra.com
         break;
-      default:
-        throw err;
     }
   }
 }
@@ -174,25 +164,19 @@ The SDK retries on `RATE_LIMITED` with exponential backoff (2 retries by default
 | Regular | 10,000 | $0.02/call | $50/month |
 | Pro | 30,000 | $0.01/call | $80/month |
 
-Overage charges are billed at the end of the billing cycle. Veris absorbs any usage beyond the overage cap.
-
 ---
 
-## Express.js integration example
+## Express.js integration
 
 ```javascript
 const express = require('express');
 const multer = require('multer');
-const { VerisCompare, VerisError } = require('veris-node-sdk');
+const { VerisCompare, VerisError } = require('@verisinfra/node-sdk');
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
+const veris = new VerisCompare({ apiKey: process.env.VERIS_API_KEY });
 
-const veris = new VerisCompare({
-  apiKey: process.env.VERIS_API_KEY,
-});
-
-// Accept two image uploads and return a match result
 app.post('/verify-face', upload.fields([
   { name: 'selfie', maxCount: 1 },
   { name: 'id_photo', maxCount: 1 },
@@ -202,67 +186,13 @@ app.post('/verify-face', upload.fields([
       captured: req.files['selfie'][0].buffer,
       reference: req.files['id_photo'][0].buffer,
     });
-
-    res.json({
-      verified: result.match,
-      confidence: result.confidence,
-    });
+    res.json({ verified: result.match, confidence: result.confidence });
   } catch (err) {
-    if (err instanceof VerisError) {
-      if (err.code === 'FACE_NOT_DETECTED') {
-        return res.status(422).json({ error: 'No face detected in one or both images' });
-      }
-      if (err.code === 'QUOTA_EXCEEDED') {
-        return res.status(429).json({ error: 'Compare quota exceeded' });
-      }
+    if (err instanceof VerisError && err.code === 'FACE_NOT_DETECTED') {
+      return res.status(422).json({ error: 'No face detected' });
     }
     res.status(500).json({ error: 'Verification failed' });
   }
-});
-
-app.listen(3000);
-```
-
----
-
-## Full KYC flow example
-
-Combine Veris Capture (mobile SDK) with Veris Compare (server-side) for a complete identity verification flow:
-
-```javascript
-// 1. Mobile SDK: user completes face capture
-//    SDK returns a signed payload to your app
-
-// 2. App sends signed payload to your backend
-app.post('/kyc/verify', express.json(), async (req, res) => {
-  const { signedPayload, idPhotoBase64 } = req.body;
-
-  // 3. Verify the SDK result with Veris
-  const verifyResponse = await fetch('https://api.verisinfra.com/v1/sdk/verify-result', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ signed_payload: signedPayload }),
-  });
-  const verifyResult = await verifyResponse.json();
-
-  if (!verifyResult.verified) {
-    return res.status(422).json({ error: 'Liveness check failed' });
-  }
-
-  // 4. Extract captured face from signed payload
-  const capturedFaceB64 = verifyResult.image_hash; // base64 face from capture session
-
-  // 5. Compare captured face against ID document photo
-  const compareResult = await veris.compareBase64({
-    capturedB64: capturedFaceB64,
-    referenceB64: idPhotoBase64,
-  });
-
-  res.json({
-    livenessVerified: true,
-    faceMatch: compareResult.match,
-    confidence: compareResult.confidence,
-  });
 });
 ```
 
@@ -272,27 +202,31 @@ app.post('/kyc/verify', express.json(), async (req, res) => {
 
 - Format: JPEG or PNG
 - Max size: 5MB per image
-- The face must be clearly visible, reasonably lit, and unobscured
-- Minimum recommended face size: 150x150px within the frame
+- Face clearly visible, well lit, unobscured
+- Minimum face size: 150x150px within the frame
 
 ---
 
 ## TypeScript
 
-Full TypeScript types are included:
+Full types included:
 
 ```typescript
-import { VerisCompare, CompareResult, VerisError } from 'veris-node-sdk';
+import { VerisCompare, CompareResult, VerisError } from '@verisinfra/node-sdk';
 
 const client = new VerisCompare({ apiKey: process.env.VERIS_API_KEY! });
-
-const result: CompareResult = await client.compareFiles({
-  captured: './selfie.jpg',
-  reference: './id.jpg',
-});
+const result: CompareResult = await client.compareFiles({ captured, reference });
 ```
 
 ---
+
+## Examples
+
+See [`examples/standalone-compare.js`](examples/standalone-compare.js) for standalone usage patterns.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

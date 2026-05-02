@@ -1,0 +1,52 @@
+{
+  "name": "@verisinfra/node-sdk",
+  "version": "1.0.0",
+  "description": "Node.js SDK for Veris Compare - server-side face similarity API",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "lint": "eslint src/ examples/",
+    "test": "node --test src/__tests__/*.test.js",
+    "prepublishOnly": "npm run lint"
+  },
+  "keywords": [
+    "veris",
+    "face",
+    "verification",
+    "biometric",
+    "liveness",
+    "identity",
+    "kyc",
+    "compare"
+  ],
+  "author": "Veris Engineering <engineering@verisinfra.com> (https://verisinfra.com)",
+  "license": "MIT",
+  "homepage": "https://verisinfra.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/verisinfra/veris-node-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/verisinfra/veris-node-sdk/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "form-data": "^4.0.0",
+    "node-fetch": "^3.3.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0"
+  }
+}
